@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+{% block title %}{{ project.title }} — Blueprint{% endblock %}
+{% block content %}
+<div class="container-fluid px-2 px-md-4">
+
+  <!-- Header -->
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+      <nav aria-label="breadcrumb">
+        <ol class="breadcrumb mb-1">
+          <li class="breadcrumb-item"><a href="{{ url_for('dashboard') }}">Dashboard</a></li>
+          <li class="breadcrumb-item active">Blueprint</li>
+        </ol>
+      </nav>
+      <h2 class="fw-bold mb-0 lh-sm">{{ project.title }}</h2>
+      <small class="text-muted">
+        <i class="bi bi-calendar3 me-1"></i>{{ project.created_at.strftime('%B %d, %Y') }}
+        &nbsp;|&nbsp;<i class="bi bi-star-fill text-warning me-1"></i>Readiness: <strong>{{ project.score }}/100</strong>
+      </small>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+      <a href="{{ url_for('roadmap_view', pid=project.id) }}" class="btn btn-success btn-sm rounded-3">
+        <i class="bi bi-calendar2-check me-1"></i>30-Day Roadmap
+      </a>
+      <a href="{{ url_for('export_pdf', pid=project.id) }}" class="btn btn-outline-secondary btn-sm rounded-3">
+        <i class="bi bi-file-earmark-pdf me-1"></i>Export PDF
+      </a>
+      <a href="{{ url_for('chat_page') }}?project_id={{ project.id }}" class="btn btn-outline-primary btn-sm rounded-3">
+        <i class="bi bi-chat-dots me-1"></i>Ask AI
+      </a>
+    </div>
+  </div>
+
+  <!-- Score card -->
+  <div class="card border-0 shadow-sm rounded-4 mb-4">
+    <div class="card-body p-4">
+      <div class="row align-items-center g-3">
+        <div class="col-md-3 text-center">
+          <canvas id="scoreChart" width="140" height="140"></canvas>
+          <p class="fw-semibold mt-2 mb-0">Readiness Score</p>
+        </div>
+        <div class="col-md-9">
+          <h5 class="fw-bold mb-3">Blueprint Overview</h5>
+          <div class="row g-2">
+            {% for label,color in [("Strategy","primary"),("Market","info"),("Finance","success"),("Legal","warning")] %}
+            <div class="col-sm-6">
+              <div class="d-flex justify-content-between small mb-1">
+                <span class="fw-semibold">{{ label }}</span>
+              </div>
+              <div class="progress rounded-3" style="height:8px">
+                <div class="progress-bar bg-{{ color }}" style="width:100%"></div>
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <!-- Sidebar -->
+    <div class="col-lg-3 d-none d-lg-block">
+      <div class="card border-0 shadow-sm rounded-4 sticky-top" style="top:80px">
+        <div class="card-header bg-primary text-white rounded-top-4 py-2 px-3">
+          <small class="fw-semibold">SECTIONS</small>
+        </div>
+        <div class="card-body p-2">
+          <nav class="blueprint-nav">
+            {% for sec in sections %}
+            <a href="#sec-{{ loop.index }}" class="blueprint-nav-link">
+              {{ loop.index }}. {{ sec }}
+            </a>
+            {% endfor %}
+          </nav>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main content -->
+    <div class="col-lg-9">
+      <!-- SWOT visual -->
+      {% if blueprint.get('SWOT Analysis') %}
+      <div class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card-header bg-warning text-dark rounded-top-4">
+          <h6 class="mb-0 fw-bold"><i class="bi bi-grid-1x2-fill me-2"></i>SWOT Analysis</h6>
+        </div>
+        <div class="card-body p-0">
+          <div class="row g-0 swot-grid">
+            <div class="col-6 swot-cell swot-s p-3"><div class="swot-label">💪 Strengths</div><div class="swot-content small"></div></div>
+            <div class="col-6 swot-cell swot-w p-3"><div class="swot-label">⚠️ Weaknesses</div><div class="swot-content small"></div></div>
+            <div class="col-6 swot-cell swot-o p-3"><div class="swot-label">🚀 Opportunities</div><div class="swot-content small"></div></div>
+            <div class="col-6 swot-cell swot-t p-3"><div class="swot-label">🛡️ Threats</div><div class="swot-content small"></div></div>
+          </div>
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- Market chart -->
+      <div class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card-header border-0 rounded-top-4 bg-info bg-opacity-10">
+          <h6 class="mb-0 fw-bold text-info"><i class="bi bi-bar-chart-fill me-2"></i>Market Size Visualisation</h6>
+        </div>
+        <div class="card-body"><canvas id="marketChart" height="80"></canvas></div>
+      </div>
+
+      <!-- Sections -->
+      {% for sec in sections %}
+      <div class="card border-0 shadow-sm rounded-4 mb-3 blueprint-section" id="sec-{{ loop.index }}">
+        <div class="card-header blueprint-section-header rounded-top-4 d-flex justify-content-between align-items-center"
+             data-bs-toggle="collapse" data-bs-target="#col-{{ loop.index }}" style="cursor:pointer">
+          <h6 class="mb-0 fw-bold">
+            <span class="section-number">{{ loop.index }}</span>{{ sec }}
+          </h6>
+          <i class="bi bi-chevron-down collapse-icon"></i>
+        </div>
+        <div class="collapse show" id="col-{{ loop.index }}">
+          <div class="card-body blueprint-content p-4">
+            {% set content = blueprint.get(sec, '') %}
+            {% if content %}{{ content | nl2br | safe }}{% else %}
+            <p class="text-muted fst-italic">Section not generated. Try regenerating.</p>{% endif %}
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+
+      <div class="alert alert-secondary small mt-3">
+        <i class="bi bi-info-circle me-2"></i>
+        <strong>Disclaimer:</strong> AI-generated for informational purposes only.
+        Consult qualified professionals before taking action.
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+// Score donut
+new Chart(document.getElementById('scoreChart'), {
+  type:'doughnut',
+  data:{datasets:[{data:[{{ project.score }},{{ 100-project.score }}],
+    backgroundColor:['{{ "#198754" if project.score>=70 else ("#ffc107" if project.score>=40 else "#dc3545") }}','#e9ecef'],
+    borderWidth:0}]},
+  options:{cutout:'75%',plugins:{legend:{display:false},tooltip:{enabled:false}},
+    animation:{duration:1000}}
+});
+// Market chart
+new Chart(document.getElementById('marketChart'), {
+  type:'bar',
+  data:{labels:['TAM (Total Market)','SAM (Serviceable)','SOM (Obtainable)'],
+    datasets:[{data:[100,35,8],
+      backgroundColor:['rgba(59,130,212,.8)','rgba(25,135,84,.8)','rgba(255,193,7,.8)'],
+      borderRadius:8}]},
+  options:{responsive:true,plugins:{legend:{display:false}},
+    scales:{y:{beginAtZero:true,max:110,ticks:{callback:v=>v+'%'}},
+            x:{ticks:{maxRotation:0}}}}
+});
+// SWOT parser
+const swotRaw = {{ blueprint.get('SWOT Analysis','') | tojson }};
+if(swotRaw){
+  const lines=swotRaw.split('\n').filter(l=>l.trim());
+  let cur=null; const b={S:[],W:[],O:[],T:[]};
+  lines.forEach(l=>{
+    const lc=l.toLowerCase();
+    if(lc.includes('strength'))cur='S';
+    else if(lc.includes('weakness'))cur='W';
+    else if(lc.includes('opportunit'))cur='O';
+    else if(lc.includes('threat'))cur='T';
+    else if(cur&&l.match(/^[-•*\d]/))b[cur].push(l.replace(/^[-•*\d.]\s*/,''));
+  });
+  const map=['S','W','O','T'];
+  document.querySelectorAll('.swot-content').forEach((el,i)=>{
+    el.innerHTML=(b[map[i]]||[]).slice(0,5).map(t=>`<p class="mb-1">• ${t}</p>`).join('')||'<p class="text-muted">See section below</p>';
+  });
+}
+// Collapse icon
+document.querySelectorAll('[data-bs-toggle="collapse"]').forEach(btn=>{
+  const t=document.querySelector(btn.dataset.bsTarget);
+  if(t){
+    t.addEventListener('shown.bs.collapse',()=>btn.querySelector('.collapse-icon')?.classList.remove('rotated'));
+    t.addEventListener('hidden.bs.collapse',()=>btn.querySelector('.collapse-icon')?.classList.add('rotated'));
+  }
+});
+</script>
+{% endblock %}

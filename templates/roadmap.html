@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+{% block title %}30-Day Roadmap — {{ project.title }}{% endblock %}
+{% block content %}
+<div class="container-fluid px-2 px-md-5">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+      <nav aria-label="breadcrumb">
+        <ol class="breadcrumb mb-1">
+          <li class="breadcrumb-item"><a href="{{ url_for('dashboard') }}">Dashboard</a></li>
+          <li class="breadcrumb-item"><a href="{{ url_for('project_view', pid=project.id) }}">Blueprint</a></li>
+          <li class="breadcrumb-item active">30-Day Roadmap</li>
+        </ol>
+      </nav>
+      <h2 class="fw-bold mb-0"><i class="bi bi-calendar2-check-fill text-success me-2"></i>30-Day Startup Launch Roadmap</h2>
+      <p class="text-muted mb-0">{{ project.title }}</p>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="{{ url_for('project_view', pid=project.id) }}" class="btn btn-outline-primary btn-sm rounded-3">
+        <i class="bi bi-arrow-left me-1"></i>Blueprint
+      </a>
+      <a href="{{ url_for('export_pdf', pid=project.id) }}" class="btn btn-outline-secondary btn-sm rounded-3">
+        <i class="bi bi-file-earmark-pdf me-1"></i>PDF
+      </a>
+    </div>
+  </div>
+
+  {% if roadmap and roadmap.get('days') %}
+
+  <!-- Progress Tracker -->
+  <div class="card border-0 shadow-sm rounded-4 mb-4">
+    <div class="card-body p-4">
+      <div class="row g-4 align-items-center">
+        <div class="col-md-6">
+          <h5 class="fw-bold mb-1">Monthly Progress Tracker</h5>
+          <p class="text-muted small mb-3">Check each day to track your progress</p>
+          <div class="d-flex align-items-center gap-3 mb-2">
+            <span class="fw-semibold">Completion</span>
+            <div class="progress flex-grow-1 rounded-3" style="height:12px">
+              <div id="completionBar" class="progress-bar bg-success progress-bar-striped" style="width:0%"></div>
+            </div>
+            <span id="completionPct" class="fw-bold text-success">0%</span>
+          </div>
+          <div class="d-flex gap-4 mt-3 text-center">
+            <div><div class="fw-bold text-success" id="daysCompleted">0</div><div class="text-muted small">Done</div></div>
+            <div><div class="fw-bold text-warning" id="daysPending">30</div><div class="text-muted small">Pending</div></div>
+            <div><div class="fw-bold text-primary">30</div><div class="text-muted small">Total</div></div>
+          </div>
+        </div>
+        <div class="col-md-6"><canvas id="progressChart" height="110"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Weekly Milestones -->
+  {% if roadmap.get('weekly_milestones') %}
+  <div class="row g-3 mb-4">
+    {% for wk,ms in roadmap.weekly_milestones.items() %}
+    <div class="col-sm-6 col-xl-3">
+      <div class="card border-0 shadow-sm rounded-4 h-100 milestone-card milestone-{{ loop.index }}">
+        <div class="card-body p-3">
+          <div class="milestone-badge mb-2">Week {{ loop.index }}</div>
+          <p class="small mb-0 fw-semibold">{{ ms }}</p>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <!-- Week filter -->
+  <div class="d-flex gap-2 flex-wrap mb-4">
+    <button class="btn btn-primary btn-sm rounded-3 week-filter-btn" data-week="all">All 30 Days</button>
+    <button class="btn btn-outline-secondary btn-sm rounded-3 week-filter-btn" data-week="1">Week 1</button>
+    <button class="btn btn-outline-secondary btn-sm rounded-3 week-filter-btn" data-week="2">Week 2</button>
+    <button class="btn btn-outline-secondary btn-sm rounded-3 week-filter-btn" data-week="3">Week 3</button>
+    <button class="btn btn-outline-secondary btn-sm rounded-3 week-filter-btn" data-week="4">Week 4</button>
+  </div>
+
+  <!-- Days -->
+  <div id="daysContainer">
+    {% for day in roadmap.days %}
+    <div class="day-card rounded-4 mb-3 shadow-sm day-item" data-week="{{ ((day.day-1)//7)+1 }}" data-day="{{ day.day }}">
+      <div class="day-header d-flex align-items-center justify-content-between p-3 rounded-top-4">
+        <div class="d-flex align-items-center gap-3">
+          <label class="day-checkbox-label">
+            <input type="checkbox" class="day-check" data-day="{{ day.day }}"/>
+            <span class="day-check-box"></span>
+          </label>
+          <span class="day-number-badge">Day {{ day.day }}</span>
+          <h6 class="mb-0 fw-bold">{{ day.get('theme','') }}</h6>
+        </div>
+        <button class="btn btn-link btn-sm text-muted p-0 day-toggle"
+                data-bs-toggle="collapse" data-bs-target="#day-{{ day.day }}">
+          <i class="bi bi-chevron-down"></i>
+        </button>
+      </div>
+      <div class="collapse {% if day.day<=3 %}show{% endif %}" id="day-{{ day.day }}">
+        <div class="day-body p-4 pt-2">
+          {% if day.get('daily_goal') %}
+          <div class="mb-3">
+            <span class="badge bg-primary bg-opacity-10 text-primary fw-semibold px-3 py-2 rounded-3">
+              🎯 {{ day.daily_goal }}
+            </span>
+          </div>
+          {% endif %}
+          <div class="row g-3">
+            {% if day.get('tasks') %}
+            <div class="col-md-6">
+              <h6 class="fw-semibold mb-2"><i class="bi bi-check2-square text-primary me-2"></i>Tasks</h6>
+              <ul class="task-list">{% for t in day.tasks %}<li>{{ t }}</li>{% endfor %}</ul>
+            </div>
+            {% endif %}
+            {% if day.get('deliverables') %}
+            <div class="col-md-6">
+              <h6 class="fw-semibold mb-2"><i class="bi bi-box-seam text-success me-2"></i>Deliverables</h6>
+              <ul class="deliverable-list">{% for d in day.deliverables %}<li>{{ d }}</li>{% endfor %}</ul>
+            </div>
+            {% endif %}
+            {% if day.get('free_resources') %}
+            <div class="col-md-6">
+              <h6 class="fw-semibold mb-2"><i class="bi bi-link-45deg text-info me-2"></i>Free Resources</h6>
+              <ul class="resource-list">{% for r in day.free_resources %}<li>{{ r }}</li>{% endfor %}</ul>
+            </div>
+            {% endif %}
+            {% if day.get('ai_tips') %}
+            <div class="col-md-6">
+              <div class="ai-tip-card p-3 rounded-3">
+                <h6 class="fw-semibold mb-1"><i class="bi bi-robot text-warning me-2"></i>AI Tip</h6>
+                <p class="small mb-0">{{ day.ai_tips }}</p>
+              </div>
+            </div>
+            {% endif %}
+          </div>
+          {% if day.get('expected_outcome') %}
+          <div class="expected-outcome mt-3 p-3 rounded-3">
+            <i class="bi bi-trophy-fill text-warning me-2"></i>
+            <strong>Expected Outcome:</strong> {{ day.expected_outcome }}
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  {% else %}
+  <div class="text-center py-5">
+    <i class="bi bi-calendar-x display-1 text-muted opacity-50 d-block mb-3"></i>
+    <h5 class="fw-bold">Roadmap not available</h5>
+    <p class="text-muted">Try regenerating the blueprint.</p>
+    <a href="{{ url_for('index') }}" class="btn btn-primary rounded-3">
+      <i class="bi bi-arrow-repeat me-2"></i>Regenerate
+    </a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/roadmap.js') }}"></script>
+{% endblock %}

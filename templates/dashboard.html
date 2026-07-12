@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — Blueprint AI{% endblock %}
+{% block content %}
+<div class="container-fluid px-3 px-md-5">
+  <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
+    <div>
+      <h2 class="fw-bold mb-1"><i class="bi bi-grid-3x3-gap-fill text-primary me-2"></i>My Projects</h2>
+      <p class="text-muted mb-0">All your generated startup blueprints</p>
+    </div>
+    <a href="{{ url_for('index') }}" class="btn btn-primary rounded-3">
+      <i class="bi bi-plus-circle me-2"></i>New Blueprint
+    </a>
+  </div>
+
+  <div class="row g-3 mb-4">
+    {% set total = projects | length %}
+    <div class="col-6 col-md-3"><div class="stat-card rounded-4 p-3 text-center">
+      <div class="stat-number text-primary">{{ total }}</div>
+      <div class="text-muted small">Total Blueprints</div>
+    </div></div>
+    <div class="col-6 col-md-3"><div class="stat-card rounded-4 p-3 text-center">
+      <div class="stat-number text-success">{{ (projects | map(attribute='score') | sum / [total,1] | max) | round | int if total else 0 }}</div>
+      <div class="text-muted small">Avg Readiness Score</div>
+    </div></div>
+    <div class="col-6 col-md-3"><div class="stat-card rounded-4 p-3 text-center">
+      <div class="stat-number text-warning">30</div>
+      <div class="text-muted small">Roadmap Days</div>
+    </div></div>
+    <div class="col-6 col-md-3"><div class="stat-card rounded-4 p-3 text-center">
+      <div class="stat-number text-info">31</div>
+      <div class="text-muted small">Blueprint Sections</div>
+    </div></div>
+  </div>
+
+  <div class="mb-4">
+    <input type="search" id="projectSearch" class="form-control rounded-3" placeholder="Search projects…"/>
+  </div>
+
+  {% if projects %}
+  <div class="row g-4" id="projectsGrid">
+    {% for p in projects %}
+    <div class="col-md-6 col-xl-4 project-card-wrap">
+      <div class="card border-0 shadow-sm rounded-4 h-100 hover-lift">
+        <div class="card-body p-4">
+          <div class="d-flex justify-content-between align-items-start mb-3">
+            <div class="flex-grow-1 me-3">
+              <h6 class="fw-bold mb-1 lh-sm">{{ p.title }}</h6>
+              <small class="text-muted"><i class="bi bi-calendar3 me-1"></i>{{ p.created_at.strftime('%b %d, %Y') }}</small>
+            </div>
+            <div class="score-ring">
+              <svg viewBox="0 0 36 36" class="score-svg">
+                <path class="score-bg" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"/>
+                <path class="score-fill" stroke-dasharray="{{ p.score }}, 100"
+                      d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"/>
+                <text x="18" y="20.5" class="score-text">{{ p.score }}%</text>
+              </svg>
+            </div>
+          </div>
+          <p class="text-muted small mb-3 line-clamp-2">{{ p.idea }}</p>
+          <div class="mb-3">
+            <div class="d-flex justify-content-between small text-muted mb-1">
+              <span>Readiness</span><span>{{ p.score }}%</span>
+            </div>
+            <div class="progress rounded-3" style="height:6px">
+              <div class="progress-bar bg-{{ 'success' if p.score>=70 else ('warning' if p.score>=40 else 'danger') }}"
+                   style="width:{{ p.score }}%"></div>
+            </div>
+          </div>
+          <div class="d-flex gap-2 flex-wrap">
+            <a href="{{ url_for('project_view', pid=p.id) }}" class="btn btn-primary btn-sm rounded-3 flex-fill">
+              <i class="bi bi-eye me-1"></i>View
+            </a>
+            <a href="{{ url_for('roadmap_view', pid=p.id) }}" class="btn btn-outline-success btn-sm rounded-3" title="Roadmap">
+              <i class="bi bi-calendar2-check"></i>
+            </a>
+            <a href="{{ url_for('export_pdf', pid=p.id) }}" class="btn btn-outline-secondary btn-sm rounded-3" title="PDF">
+              <i class="bi bi-file-earmark-pdf"></i>
+            </a>
+            <button class="btn btn-outline-danger btn-sm rounded-3 delete-btn" data-id="{{ p.id }}" title="Delete">
+              <i class="bi bi-trash3"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty-state text-center py-5">
+    <i class="bi bi-folder2-open display-1 text-muted opacity-50 d-block mb-3"></i>
+    <h5 class="fw-bold">No blueprints yet</h5>
+    <p class="text-muted">Generate your first startup blueprint to see it here.</p>
+    <a href="{{ url_for('index') }}" class="btn btn-primary rounded-3 mt-2">
+      <i class="bi bi-rocket-takeoff me-2"></i>Create Blueprint
+    </a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+document.getElementById('projectSearch')?.addEventListener('input',function(){
+  const q=this.value.toLowerCase();
+  document.querySelectorAll('.project-card-wrap').forEach(c=>{
+    c.style.display=c.textContent.toLowerCase().includes(q)?'':'none';
+  });
+});
+document.querySelectorAll('.delete-btn').forEach(btn=>{
+  btn.addEventListener('click',async function(){
+    if(!confirm('Delete this blueprint?')) return;
+    const res=await fetch(`/api/projects/${this.dataset.id}`,{method:'DELETE'});
+    if(res.ok) this.closest('.project-card-wrap').remove();
+  });
+});
+</script>
+{% endblock %}

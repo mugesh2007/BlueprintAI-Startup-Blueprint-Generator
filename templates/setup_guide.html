@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}Setup Required — Blueprint AI{% endblock %}
+{% block content %}
+<div class="container" style="max-width:800px">
+  <div class="text-center py-4 mb-4">
+    <div class="display-1 mb-3">⚙️</div>
+    <h2 class="fw-bold text-danger">IBM watsonx.ai Setup Required</h2>
+    <p class="lead text-muted">Your credentials need to be configured.</p>
+    <div class="alert alert-danger border-0 rounded-4 mt-3 text-start">
+      <code class="small">{{ error }}</code>
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm rounded-4 mb-4">
+    <div class="card-header bg-primary text-white rounded-top-4 py-3">
+      <h5 class="mb-0"><i class="bi bi-wrench-adjustable me-2"></i>Fix in 3 Steps</h5>
+    </div>
+    <div class="card-body p-4">
+
+      <div class="mb-4 p-3 rounded-3 border">
+        <div class="d-flex gap-3">
+          <span class="step-badge bg-primary text-white rounded-circle fw-bold">1</span>
+          <div>
+            <h6 class="fw-bold mb-1">Open IBM watsonx.ai</h6>
+            <p class="text-muted small mb-0">Go to
+              <a href="https://dataplatform.cloud.ibm.com/wx/home" target="_blank" rel="noopener">
+                <strong>dataplatform.cloud.ibm.com/wx/home</strong>
+              </a> and sign in.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="mb-4 p-3 rounded-3 border">
+        <div class="d-flex gap-3">
+          <span class="step-badge bg-success text-white rounded-circle fw-bold">2</span>
+          <div>
+            <h6 class="fw-bold mb-1">Get Your Project ID</h6>
+            <p class="text-muted small mb-1">Click your project → <strong>Manage tab</strong> → <strong>General</strong> → copy <strong>Project ID</strong></p>
+            <div class="bg-dark text-light rounded-3 p-2 small font-monospace">
+              Project ID: <span class="text-warning">deb3c1c3-89b2-4897-a53b-fde0e8ab8b18</span>
+              <span class="badge bg-success ms-2">Already set ✓</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="mb-0 p-3 rounded-3 border border-success">
+        <div class="d-flex gap-3">
+          <span class="step-badge bg-warning text-dark rounded-circle fw-bold">3</span>
+          <div>
+            <h6 class="fw-bold mb-1">Restart the App</h6>
+            <p class="text-muted small mb-2">Stop (<kbd>Ctrl+C</kbd>) then run:</p>
+            <div class="bg-dark text-light rounded-3 p-2 small font-monospace">
+              startup_blue\Scripts\python.exe app.py
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-md-4">
+      <a href="https://dataplatform.cloud.ibm.com/wx/home" target="_blank" rel="noopener"
+         class="btn btn-outline-primary w-100 rounded-3 py-3">
+        <i class="bi bi-box-arrow-up-right d-block fs-3 mb-1"></i>Open watsonx.ai
+      </a>
+    </div>
+    <div class="col-md-4">
+      <a href="https://cloud.ibm.com/iam/apikeys" target="_blank" rel="noopener"
+         class="btn btn-outline-warning w-100 rounded-3 py-3">
+        <i class="bi bi-key-fill d-block fs-3 mb-1"></i>IBM API Keys
+      </a>
+    </div>
+    <div class="col-md-4">
+      <a href="/" class="btn btn-outline-success w-100 rounded-3 py-3">
+        <i class="bi bi-arrow-clockwise d-block fs-3 mb-1"></i>Retry
+      </a>
+    </div>
+  </div>
+
+  <div class="alert alert-info rounded-4 border-0">
+    <i class="bi bi-info-circle-fill me-2"></i>
+    Make sure you have <strong>Watson Machine Learning</strong> service provisioned on IBM Cloud.
+    <a href="https://cloud.ibm.com/catalog/services/watson-machine-learning" target="_blank" rel="noopener">
+      Create free Lite instance
+    </a>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<style>
+.step-badge{display:inline-flex;width:32px;height:32px;align-items:center;justify-content:center;flex-shrink:0;font-size:.9rem}
+</style>
+{% endblock %}
