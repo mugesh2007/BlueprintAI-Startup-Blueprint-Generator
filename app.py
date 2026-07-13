@@ -28,6 +28,7 @@ from reportlab.lib import colors
 
 from agent_config import AGENT_INSTRUCTIONS
 from rag_pipeline import rag
+import cos_storage
 
 # ---------------------------------------------------------------------------
 load_dotenv()
@@ -457,9 +458,12 @@ def upload_document():
     name = secure_filename(f.filename)
     path = UPLOAD_FOLDER / name
     f.save(str(path))
+    # Persist to IBM COS so the file survives Render redeploys
+    cos_ok = cos_storage.upload_file(str(path), f"uploads/{name}")
     chunks = rag.ingest_file(str(path))
     return jsonify({"message": f"Ingested {chunks} chunks from {name}.",
-                    "filename": name, "chunks": chunks})
+                    "filename": name, "chunks": chunks,
+                    "cos_stored": cos_ok})
 
 @app.route("/api/projects")
 def list_projects():
@@ -493,6 +497,8 @@ def export_pdf(pid):
     out = BASE_DIR / "exports" / f"blueprint_{pid[:8]}.pdf"
     out.parent.mkdir(exist_ok=True)
     _build_pdf(p, bp, str(out))
+    # Persist exported PDF to IBM COS
+    cos_storage.upload_file(str(out), f"exports/blueprint_{pid[:8]}.pdf")
     return send_file(str(out), as_attachment=True,
                      download_name=f"blueprint_{p.title[:30]}.pdf")
 

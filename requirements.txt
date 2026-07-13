@@ -8,6 +8,10 @@ Werkzeug==3.0.3
 # ── IBM watsonx.ai ────────────────────────────────────────────────────────────
 ibm-watsonx-ai==1.5.14
 
+# ── IBM Cloud Object Storage ──────────────────────────────────────────────────
+# ibm_boto3 is a sub-dep of ibm-watsonx-ai but pinning ensures the right version.
+ibm-cos-sdk==2.14.3
+
 # ── LangChain 0.3.x ──────────────────────────────────────────────────────────
 langchain==0.3.25
 langchain-community==0.3.25
