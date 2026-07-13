@@ -25,14 +25,14 @@ document.addEventListener('DOMContentLoaded',()=>{
   const STEPS=[
     'Analysing your startup idea…',
     'Retrieving knowledge (RAG)…',
-    'Generating Executive Summary…',
+    'Generating blueprint — Part 1 (Strategy & Market)…',
+    'Generating blueprint — Part 2 (Finance & Operations)…',
     'Analysing market size (TAM/SAM/SOM)…',
-    'Building competitor analysis…',
-    'Generating SWOT analysis…',
-    'Designing Business Model Canvas…',
-    'Identifying funding opportunities…',
-    'Mapping government schemes…',
-    'Building 30-day launch roadmap…',
+    'Building competitor & SWOT analysis…',
+    'Generating funding & government schemes…',
+    'Building 30-day roadmap — Days 1–15…',
+    'Building 30-day roadmap — Days 16–30…',
+    'Saving to database…',
     'Finalising blueprint…',
   ];
 

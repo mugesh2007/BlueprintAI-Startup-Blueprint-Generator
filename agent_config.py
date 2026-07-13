@@ -106,8 +106,8 @@ AGENT_INSTRUCTIONS = {
         #   "mistralai/mistral-small-3-1-24b-instruct-2503"
         "parameters": {
             "decoding_method": "greedy",
-            "max_new_tokens": 4096,
-            "min_new_tokens": 100,
+            "max_new_tokens": 2048,
+            "min_new_tokens": 50,
             "repetition_penalty": 1.1,
         },
     },

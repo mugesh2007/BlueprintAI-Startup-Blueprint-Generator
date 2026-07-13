@@ -189,9 +189,9 @@ def _sys() -> str:
         f"{ai['safety']['legal_disclaimer']}"
     )
 
-def blueprint_prompt(idea: str, ctx: str) -> str:
-    secs = "\n".join(f"  {i+1}. {s}"
-                     for i, s in enumerate(AGENT_INSTRUCTIONS["blueprint_sections"]))
+def blueprint_prompt(idea: str, ctx: str, sections: list) -> str:
+    """Build a prompt for a subset of blueprint sections."""
+    secs = "\n".join(f"  {i+1}. {s}" for i, s in enumerate(sections))
     return textwrap.dedent(f"""
         {_sys()}
 
@@ -201,12 +201,15 @@ def blueprint_prompt(idea: str, ctx: str) -> str:
         STARTUP IDEA:
         {idea}
 
-        Generate a COMPLETE Startup Blueprint with ALL sections below.
-        Use ## for each section heading. Be specific, data-driven, and India-focused.
+        Generate the following Startup Blueprint sections.
+        Use ## before EACH section heading exactly as written below.
+        Be specific, data-driven, and India-focused.
         Include real numbers, percentages, and actionable recommendations.
 
-        SECTIONS:
+        SECTIONS TO GENERATE:
         {secs}
+
+        Start immediately with ## {sections[0]}
     """).strip()
 
 def roadmap_prompt(idea: str, bp_summary: str, start_day: int, end_day: int) -> str:
@@ -264,14 +267,32 @@ def chat_prompt(history: list, msg: str, ctx: str) -> str:
 #  Helpers
 # ===========================================================================
 def parse_sections(raw: str) -> dict:
+    """
+    Parse LLM output into {section_name: body} dict.
+
+    Handles all heading variants the LLM produces:
+      ## Executive Summary
+      ## 1. Executive Summary
+      ## 1. Executive Summary:
+      ##Executive Summary          (no space)
+      ## **Executive Summary**     (bold markers)
+    """
     sections = {}
-    for part in re.split(r"\n##\s+", raw):
+    # Normalise: split on any ## heading regardless of leading newline
+    parts = re.split(r"\n?##\s*", raw)
+    for part in parts:
         if not part.strip():
             continue
         lines   = part.strip().split("\n", 1)
-        heading = lines[0].strip().rstrip(":")
-        body    = lines[1].strip() if len(lines) > 1 else ""
-        sections[heading] = body
+        raw_heading = lines[0].strip()
+        # Strip leading "1. " / "1) " numbering
+        raw_heading = re.sub(r"^\d+[.)]\s*", "", raw_heading)
+        # Strip markdown bold markers and trailing colon/spaces
+        raw_heading = raw_heading.replace("**", "").strip().rstrip(":")
+        if not raw_heading:
+            continue
+        body = lines[1].strip() if len(lines) > 1 else ""
+        sections[raw_heading] = body
     return sections
 
 def readiness_score(bp: dict) -> int:
@@ -339,17 +360,30 @@ def generate_blueprint():
     if not idea or len(idea) < 20:
         return jsonify({"error": "Please describe your idea in at least 20 characters."}), 400
 
-    ctx = rag.retrieve(idea) if AGENT_INSTRUCTIONS["rag"]["enabled"] else ""
-    raw = _generate(blueprint_prompt(idea, ctx))
+    ctx        = rag.retrieve(idea) if AGENT_INSTRUCTIONS["rag"]["enabled"] else ""
+    all_secs   = AGENT_INSTRUCTIONS["blueprint_sections"]
+    mid        = len(all_secs) // 2
+    secs_p1    = all_secs[:mid]   # first 15 sections
+    secs_p2    = all_secs[mid:]   # last 16 sections
 
-    if raw.startswith("CONFIG_ERROR:"):
-        err = raw[len("CONFIG_ERROR:"):]
-        return jsonify({"error": err, "setup_required": True, "setup_url": "/setup"}), 503
+    # ── Blueprint Part 1 ──────────────────────────────────────────────────────
+    raw1 = _generate(blueprint_prompt(idea, ctx, secs_p1))
+    if raw1.startswith("CONFIG_ERROR:"):
+        return jsonify({"error": raw1[len("CONFIG_ERROR:"):],
+                        "setup_required": True, "setup_url": "/setup"}), 503
+    if raw1.startswith("Error:"):
+        return jsonify({"error": f"Blueprint Part 1 failed: {raw1[6:]}"}), 500
 
-    if raw.startswith("Error:"):
-        return jsonify({"error": f"watsonx.ai Blueprint Generation Error: {raw[6:]}"}), 500
+    # ── Blueprint Part 2 ──────────────────────────────────────────────────────
+    raw2 = _generate(blueprint_prompt(idea, ctx, secs_p2))
+    if raw2.startswith("CONFIG_ERROR:"):
+        return jsonify({"error": raw2[len("CONFIG_ERROR:"):],
+                        "setup_required": True, "setup_url": "/setup"}), 503
+    if raw2.startswith("Error:"):
+        return jsonify({"error": f"Blueprint Part 2 failed: {raw2[6:]}"}), 500
 
-    secs  = parse_sections(raw)
+    # Merge both halves — later keys overwrite duplicates
+    secs  = {**parse_sections(raw1), **parse_sections(raw2)}
     score = readiness_score(secs)
 
     def _parse_roadmap_json(text: str) -> dict:
