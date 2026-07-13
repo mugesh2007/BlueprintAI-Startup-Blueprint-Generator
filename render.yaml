@@ -21,6 +21,8 @@ services:
         value: production
       - key: MAX_UPLOAD_MB
         value: "50"
+      - key: PYTHON_VERSION
+        value: 3.11.9
 
 databases:
   - name: startup-blueprint-db
