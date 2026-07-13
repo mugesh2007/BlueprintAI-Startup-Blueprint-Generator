@@ -5,25 +5,21 @@ flask-sqlalchemy==3.1.1
 psycopg2-binary==2.9.9
 Werkzeug==3.0.3
 
-
-# ── IBM watsonx.ai  (1.5.x has Python 3.13 pre-built wheels) ─────────────────
+# ── IBM watsonx.ai ────────────────────────────────────────────────────────────
 ibm-watsonx-ai==1.5.14
 
-# ── LangChain 0.3.x — all packages share langchain-core 0.3.x ────────────────
+# ── LangChain 0.3.x ──────────────────────────────────────────────────────────
 langchain==0.3.25
 langchain-community==0.3.25
 langchain-text-splitters==0.3.8
-langchain-huggingface==0.1.2
 langchain-ibm==0.3.22
 
-# ── Vector store ─────────────────────────────────────────────────────────────
-faiss-cpu==1.9.0.post1
+# ── BM25 retriever — pure Python, replaces sentence-transformers + FAISS ──────
+# Saves ~400 MB RAM and ~1.8 GB install size vs the old neural-embedding stack.
+rank-bm25==0.2.2
 
 # ── Document loading ─────────────────────────────────────────────────────────
 pypdf==4.3.1
-
-# ── Embeddings ───────────────────────────────────────────────────────────────
-sentence-transformers==3.0.1
 
 # ── PDF export ───────────────────────────────────────────────────────────────
 reportlab==4.2.2
@@ -32,4 +28,3 @@ Pillow==10.4.0
 # ── Utilities ────────────────────────────────────────────────────────────────
 python-dotenv==1.0.1
 gunicorn==22.0.0
-tiktoken==0.9.0

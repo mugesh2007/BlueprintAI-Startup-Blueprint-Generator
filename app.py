@@ -2,8 +2,8 @@
 app.py — Startup Blueprint Generator
 IBM watsonx.ai (Granite) + LangChain RAG + Flask
 Project  : deb3c1c3-89b2-4897-a53b-fde0e8ab8b18
-API Key  : loaded from .env
-"""
+API Key  : loaded from .env  SOO
+"""   
 
 import os, json, uuid, logging, textwrap, re
 from datetime import datetime
@@ -546,17 +546,17 @@ def _build_pdf(p, bp, path):
     doc.build(story)
 
 # ===========================================================================
-#  Startup
+#  Startup — lazy RAG init so gunicorn opens its port BEFORE the model loads
 # ===========================================================================
-def init_app():
-    with app.app_context():
-        logger.info("Initialising RAG …")
+_rag_initialised = False
+
+@app.before_request
+def _lazy_rag_init():
+    global _rag_initialised
+    if not _rag_initialised:
+        _rag_initialised = True
         rag.initialize()
-        logger.info("App ready — open http://localhost:5000")
 
 if __name__ == "__main__":
-    init_app()
-    app.run(debug=os.getenv("FLASK_ENV","development") == "development",
-            host="0.0.0.0", port=int(os.getenv("PORT", 5000)))
-else:
-    init_app()
+    app.run(debug=os.getenv("FLASK_ENV", "development") == "development",
+            host="0.0.0.0", port=int(os.getenv("PORT", 10000)))

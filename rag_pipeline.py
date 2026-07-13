@@ -1,28 +1,30 @@
 """
-rag_pipeline.py — LangChain + FAISS RAG pipeline
+rag_pipeline.py — Lightweight BM25 RAG pipeline (no PyTorch / no neural model)
+
+Replaces sentence-transformers + FAISS with pure-Python BM25 (rank_bm25).
+RAM at startup: ~0 MB model overhead  (vs ~400 MB for sentence-transformers).
+Safe on Render's 512 MB free-tier.
 """
-import os
+import pickle
 import logging
 from pathlib import Path
 from typing import Optional
 
 from langchain_community.document_loaders import PyPDFLoader, TextLoader
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-from langchain_community.vectorstores import FAISS
-from langchain_huggingface import HuggingFaceEmbeddings
+from langchain_community.retrievers import BM25Retriever
 
 from agent_config import AGENT_INSTRUCTIONS
 
 logger = logging.getLogger(__name__)
 
-RAG_DOCS_DIR   = Path(__file__).parent / "rag_docs"
-FAISS_INDEX    = Path(__file__).parent / "faiss_index"
+RAG_DOCS_DIR = Path(__file__).parent / "rag_docs"
+CORPUS_CACHE = Path(__file__).parent / "faiss_index" / "bm25_corpus.pkl"
 
-_cfg           = AGENT_INSTRUCTIONS["rag"]
-CHUNK_SIZE     = _cfg["chunk_size"]
-CHUNK_OVERLAP  = _cfg["chunk_overlap"]
-EMBED_MODEL    = _cfg["embedding_model"]
-TOP_K          = _cfg["top_k_documents"]
+_cfg          = AGENT_INSTRUCTIONS["rag"]
+CHUNK_SIZE    = _cfg["chunk_size"]
+CHUNK_OVERLAP = _cfg["chunk_overlap"]
+TOP_K         = _cfg["top_k_documents"]
 
 # ---------------------------------------------------------------------------
 #  Built-in seed knowledge (always available even without uploaded PDFs)
@@ -77,34 +79,36 @@ Performance Marketing (Google/Meta Ads), Email, Influencer, Community Building.
 
 class RAGPipeline:
     def __init__(self):
-        self._embeddings: Optional[HuggingFaceEmbeddings] = None
-        self._vectorstore: Optional[FAISS] = None
+        self._docs: list = []
+        self._retriever: Optional[BM25Retriever] = None
         self._splitter = RecursiveCharacterTextSplitter(
             chunk_size=CHUNK_SIZE, chunk_overlap=CHUNK_OVERLAP
         )
         self._ready = False
 
+    # ------------------------------------------------------------------
+    #  Public API
+    # ------------------------------------------------------------------
+
     def initialize(self):
+        """
+        Build or reload the BM25 corpus.  No network calls, no model downloads
+        — completes in under a second so gunicorn stays alive during startup.
+        """
         try:
-            self._embeddings = HuggingFaceEmbeddings(
-                model_name=EMBED_MODEL,
-                model_kwargs={"device": "cpu"},
-                encode_kwargs={"normalize_embeddings": True},
-            )
-            if FAISS_INDEX.exists():
-                logger.info("Loading FAISS index …")
-                self._vectorstore = FAISS.load_local(
-                    str(FAISS_INDEX), self._embeddings,
-                    allow_dangerous_deserialization=True,
-                )
+            if CORPUS_CACHE.exists():
+                logger.info("Loading BM25 corpus from cache …")
+                with open(CORPUS_CACHE, "rb") as f:
+                    self._docs = pickle.load(f)
             else:
-                logger.info("Building FAISS index from seed knowledge …")
-                chunks = self._splitter.create_documents([SEED_KNOWLEDGE])
-                self._vectorstore = FAISS.from_documents(chunks, self._embeddings)
-                self._save()
-                self._ingest_dir(RAG_DOCS_DIR)
+                logger.info("Building BM25 corpus from seed knowledge …")
+                self._docs = self._splitter.create_documents([SEED_KNOWLEDGE])
+                self._ingest_dir(RAG_DOCS_DIR, save=False)
+                self._save_corpus()
+
+            self._build_retriever()
             self._ready = True
-            logger.info("RAG pipeline ready.")
+            logger.info("RAG pipeline ready (%d chunks).", len(self._docs))
         except Exception as e:
             logger.error("RAG init failed: %s", e)
 
@@ -112,37 +116,47 @@ class RAGPipeline:
         if not self._ready:
             self.initialize()
         try:
-            docs   = self._load(path)
-            chunks = self._splitter.split_documents(docs)
+            raw    = self._load(path)
+            chunks = self._splitter.split_documents(raw)
             if not chunks:
                 return 0
-            if self._vectorstore is None:
-                self._vectorstore = FAISS.from_documents(chunks, self._embeddings)
-            else:
-                self._vectorstore.add_documents(chunks)
-            self._save()
+            self._docs.extend(chunks)
+            self._build_retriever()
+            self._save_corpus()
             return len(chunks)
         except Exception as e:
             logger.error("Ingest error %s: %s", path, e)
             return 0
 
     def retrieve(self, query: str, k: int = TOP_K) -> str:
-        if not self._ready or self._vectorstore is None:
+        if not self._ready or self._retriever is None:
             return ""
         try:
-            results = self._vectorstore.similarity_search(query, k=k)
-            return "\n\n".join(d.page_content for d in results)
+            results = self._retriever.invoke(query)
+            return "\n\n".join(d.page_content for d in results[:k])
         except Exception as e:
             logger.error("Retrieval error: %s", e)
             return ""
 
-    # ── helpers ──────────────────────────────────────────────────────────────
-    def _ingest_dir(self, d: Path):
+    # ------------------------------------------------------------------
+    #  Internal helpers
+    # ------------------------------------------------------------------
+
+    def _build_retriever(self):
+        if self._docs:
+            self._retriever = BM25Retriever.from_documents(self._docs, k=TOP_K)
+
+    def _ingest_dir(self, d: Path, save: bool = True):
         if not d.exists():
             return
         for f in d.iterdir():
             if f.suffix.lower() in (".pdf", ".txt"):
-                self.ingest_file(str(f))
+                raw    = self._load(str(f))
+                chunks = self._splitter.split_documents(raw)
+                self._docs.extend(chunks)
+        if save:
+            self._build_retriever()
+            self._save_corpus()
 
     @staticmethod
     def _load(path: str) -> list:
@@ -153,10 +167,10 @@ class RAGPipeline:
             return TextLoader(path, encoding="utf-8").load()
         return []
 
-    def _save(self):
-        if self._vectorstore:
-            FAISS_INDEX.mkdir(parents=True, exist_ok=True)
-            self._vectorstore.save_local(str(FAISS_INDEX))
+    def _save_corpus(self):
+        CORPUS_CACHE.parent.mkdir(parents=True, exist_ok=True)
+        with open(CORPUS_CACHE, "wb") as f:
+            pickle.dump(self._docs, f)
 
 
 rag = RAGPipeline()

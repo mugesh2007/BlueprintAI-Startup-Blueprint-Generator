@@ -1,14 +1,19 @@
 import os
 
-# Gunicorn configuration file for Render.com deployment
-# This file is automatically loaded by Gunicorn when starting up.
+# Gunicorn configuration for Render.com deployment.
+# Referenced explicitly: gunicorn --config gunicorn.conf.py app:app
 
-# Bind to the port provided by Render environment (defaults to 5000 for local)
-bind = "0.0.0.0:" + os.getenv("PORT", "5000")
+# Render injects $PORT at runtime (default 10000).  Must bind 0.0.0.0 or
+# Render's port scanner will never see the open port.
+bind = "0.0.0.0:" + os.getenv("PORT", "10000")
 
-# Extend timeout to 180 seconds to allow downloading Hugging Face embeddings
-# model (sentence-transformers/all-MiniLM-L6-v2) on initial startup.
-timeout = 180
-
-# Keep worker count to 1 on Render Free Tier to minimize memory usage
+# Single worker — keeps RAM well below Render's 512 MB free-tier cap.
 workers = 1
+
+# Allow slow watsonx.ai LLM calls (can take 30-60 s) without worker timeout.
+timeout = 300
+
+# Log to stdout so Render captures everything in the dashboard.
+accesslog = "-"
+errorlog  = "-"
+loglevel  = "info"
