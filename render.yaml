@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: startup-blueprint-generator
+    env: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT
+    envVars:
+      - key: FLASK_SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: startup-blueprint-db
+          property: connectionString
+      - key: IBM_API_KEY
+        sync: false # User will set this in the Render Dashboard
+      - key: WATSONX_PROJECT_ID
+        sync: false # User will set this in the Render Dashboard
+      - key: WATSONX_URL
+        value: https://eu-gb.ml.cloud.ibm.com
+      - key: FLASK_ENV
+        value: production
+      - key: MAX_UPLOAD_MB
+        value: "50"
+
+databases:
+  - name: startup-blueprint-db
+    plan: free # Spins up a free PostgreSQL database instance (expires after 90 days)

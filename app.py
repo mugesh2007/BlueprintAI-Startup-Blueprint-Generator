@@ -45,8 +45,12 @@ app.secret_key = os.getenv("FLASK_SECRET_KEY", "blueprint-ai-secret-2025")
 CORS(app)
 
 BASE_DIR = Path(__file__).parent
-app.config["SQLALCHEMY_DATABASE_URI"] = os.getenv(
-    "DATABASE_URI", f"sqlite:///{BASE_DIR / 'startup_blueprint.db'}")
+db_url = os.getenv("DATABASE_URL") or os.getenv("DATABASE_URI")
+if db_url and db_url.startswith("postgres://"):
+    db_url = db_url.replace("postgres://", "postgresql://", 1)
+if not db_url:
+    db_url = f"sqlite:///{BASE_DIR / 'startup_blueprint.db'}"
+app.config["SQLALCHEMY_DATABASE_URI"] = db_url
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 app.config["MAX_CONTENT_LENGTH"] = int(os.getenv("MAX_UPLOAD_MB", 50)) * 1024 * 1024
 
@@ -341,18 +345,59 @@ def generate_blueprint():
         err = raw[len("CONFIG_ERROR:"):]
         return jsonify({"error": err, "setup_required": True, "setup_url": "/setup"}), 503
 
+    if raw.startswith("Error:"):
+        return jsonify({"error": f"watsonx.ai Blueprint Generation Error: {raw[6:]}"}), 500
+
     secs  = parse_sections(raw)
     score = readiness_score(secs)
 
     def _parse_roadmap_json(text: str) -> dict:
         try:
-            m = re.search(r"\{[\s\S]+\}", text)
-            return json.loads(m.group()) if m else {}
+            start = text.find('{')
+            if start == -1:
+                return {}
+            count = 0
+            in_string = False
+            escape = False
+            for i in range(start, len(text)):
+                char = text[i]
+                if escape:
+                    escape = False
+                    continue
+                if char == '\\':
+                    escape = True
+                    continue
+                if char == '"':
+                    in_string = not in_string
+                    continue
+                if not in_string:
+                    if char == '{':
+                        count += 1
+                    elif char == '}':
+                        count -= 1
+                        if count == 0:
+                            json_str = text[start:i+1]
+                            return json.loads(json_str)
+            return {}
         except Exception:
             return {}
 
-    rm1 = _parse_roadmap_json(_generate(roadmap_prompt(idea, raw, 1, 15)))
-    rm2 = _parse_roadmap_json(_generate(roadmap_prompt(idea, raw, 16, 30)))
+    gen_rm1 = _generate(roadmap_prompt(idea, raw, 1, 15))
+    if gen_rm1.startswith("CONFIG_ERROR:"):
+        err = gen_rm1[len("CONFIG_ERROR:"):]
+        return jsonify({"error": err, "setup_required": True, "setup_url": "/setup"}), 503
+    if gen_rm1.startswith("Error:"):
+        return jsonify({"error": f"Roadmap Generation Part 1 failed: {gen_rm1[6:]}"}), 500
+
+    gen_rm2 = _generate(roadmap_prompt(idea, raw, 16, 30))
+    if gen_rm2.startswith("CONFIG_ERROR:"):
+        err = gen_rm2[len("CONFIG_ERROR:"):]
+        return jsonify({"error": err, "setup_required": True, "setup_url": "/setup"}), 503
+    if gen_rm2.startswith("Error:"):
+        return jsonify({"error": f"Roadmap Generation Part 2 failed: {gen_rm2[6:]}"}), 500
+
+    rm1 = _parse_roadmap_json(gen_rm1)
+    rm2 = _parse_roadmap_json(gen_rm2)
 
     rm = {
         "days": (rm1.get("days") or []) + (rm2.get("days") or []),

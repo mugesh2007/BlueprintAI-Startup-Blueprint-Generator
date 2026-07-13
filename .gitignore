@@ -1,0 +1,31 @@
+# Virtual environments
+startup_blue/
+venv/
+.venv/
+env/
+.env/
+
+# Python caching
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.mypy_cache/
+
+# Databases
+startup_blueprint.db
+*.db
+*.sqlite
+
+# Environment variables & secrets
+.env
+
+# Application uploads & exports
+static/uploads/*
+!static/uploads/.gitkeep
+exports/*
+!exports/.gitkeep
+
+# FAISS local indexes (can be rebuilt at startup)
+faiss_index/
